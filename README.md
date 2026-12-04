@@ -1,4 +1,5 @@
 # GO 1 Posture Companion
+**[Try it in Chrome on Android →](https://blog.endemics.info/go1-posture-companion/)**
 
 A free, open-source web app for the **original Upright GO** posture trainer (the first model, often called the GO 1).
 
