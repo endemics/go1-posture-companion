@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d3557">
+<title>Upright GO 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, instrument-like, encouraging
+   IDEA: a builder's inclinometer reading your back
+   PICTURE: a large quarter-dial with a needle at your tilt, baseline and alarm zone marked
+   COLOUR and TYPE: warm paper, deep navy instrument face, signal orange for slouch; Archivo
+   LAYOUT: dial first, readouts in a ruled row, controls below, session log last */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4ee,#0f1720);--ink:light-dark(#16202b,#e8edf2);--mute:light-dark(#5b6672,#93a1ae);--face:light-dark(#1d3557,#16273d);--rule:light-dark(#ddd6c9,#26364a);--ok:#7fd1b9;--warn:#ff7a3d;--card:light-dark(#fffdf9,#142130)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:760px;margin:0 auto}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 18px;border-radius:12px;border:1.5px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--face);color:#fff;border-color:var(--face)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+#conn{font-size:14px;color:var(--mute)}
+#conn b{color:var(--ink)}
+.notice{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--card);border:1.5px solid var(--warn);font-size:15px}
+.notice[hidden]{display:none}
+</style>
+<div class="band">
+  <header>
+    <div>
+      <h1>Upright GO 1</h1>
+      <div id="conn">Not connected</div>
+    </div>
+    <button id="connect" class="primary">Connect</button>
+  </header>
+  <div id="nobt" class="notice" hidden>This browser can't use Bluetooth. Open this page in <b>Chrome on Android</b>, from an <b>https://</b> address.</div>
+  <div id="err" class="notice" hidden></div>
+</div>
+
+<style>
+.dial{background:var(--face);border-radius:22px;padding:18px 18px 8px;color:#fff;position:relative}
+.dial svg{display:block;width:100%;height:auto}
+#needle{transition:transform .25s ease-out;transform-origin:40px 320px}
+.big{position:absolute;right:22px;top:16px;text-align:right}
+.big .v{font-size:clamp(40px,11vw,64px);font-weight:800;line-height:1}
+.big .s{font-size:16px;opacity:.85}
+.state{display:inline-block;margin-top:6px;padding:4px 12px;border-radius:99px;font-size:15px;font-weight:600;background:rgba(255,255,255,.12)}
+.state.slouch{background:var(--warn);color:#1b0d05}
+.state.ok{background:var(--ok);color:#06231b}
+</style>
+<div class="band" style="padding-top:0">
+  <div class="dial">
+    <svg viewBox="0 0 360 340" aria-label="Tilt gauge">
+      <g id="ticks"></g>
+      <path id="zone" fill="rgba(255,122,61,.35)"></path>
+      <line id="base" stroke="#7fd1b9" stroke-width="3" stroke-dasharray="6 5"></line>
+      <line id="target" stroke="#ffd166" stroke-width="4" stroke-linecap="round"></line>
+      <g id="needle"><line x1="40" y1="320" x2="40" y2="40" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="320" r="11" fill="#fff"/></g>
+    </svg>
+    <div class="big"><div class="v" id="tilt">--</div><div class="s">forward tilt</div><div class="state" id="pst">waiting</div></div>
+  </div>
+</div>
+
+<style>
+.read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1.5px solid var(--rule);border-bottom:1.5px solid var(--rule)}
+.read>div{padding:12px 10px;border-right:1.5px solid var(--rule)}
+.read>div:last-child{border-right:0}
+.read .k{font-size:13px;color:var(--mute)}
+.read .n{font-size:18px;font-weight:600;white-space:nowrap}
+@media(max-width:520px){.read{grid-template-columns:repeat(2,minmax(0,1fr))}.read>div:nth-child(2){border-right:0}.read>div:nth-child(-n+2){border-bottom:1.5px solid var(--rule)}}
+</style>
+<div class="band" style="padding-top:0">
+  <div class="read">
+    <div><div class="k">Calibration</div><div class="n" id="cal">-</div></div>
+    <div><div class="k">Mode</div><div class="n" id="mode">-</div></div>
+    <div><div class="k">Worn</div><div class="n" id="worn">-</div></div>
+    <div><div class="k">Battery</div><div class="n" id="bat">-</div></div>
+  </div>
+</div>
+
+<style>
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ctl .wide{grid-column:1/-1}
+.ctl small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.ctl button{text-align:left;padding:10px 16px}
+.seg{display:flex;border:1.5px solid var(--rule);border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;text-align:center}
+.seg button[aria-pressed=true]{background:var(--face);color:#fff}
+#guide{grid-column:1/-1;border:1.5px solid var(--face);border-radius:14px;padding:14px 16px;background:var(--card)}
+#guide[hidden]{display:none}
+#gMsg{font-size:22px;font-weight:800;line-height:1.2}
+#gSub{color:var(--mute);font-size:14px;margin:4px 0 10px}
+.bar{height:10px;border-radius:99px;background:var(--rule);overflow:hidden}
+#gBar{height:100%;width:0;background:var(--ok);transition:width .2s}
+#guide .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+</style>
+<div class="band" style="padding-top:0">
+  <div class="ctl">
+    <button id="calib" class="wide primary" disabled>Calibrate to my posture<small style="color:#cfd8e3">Sit or stand tall; it records your position after 3 seconds</small></button>
+    <button id="recal" class="wide" disabled hidden>Match my saved posture<small id="recalSub">Guides you back to your last baseline, then calibrates</small></button>
+    <div id="guide" hidden aria-live="polite">
+      <div id="gMsg">Find your saved posture</div>
+      <div id="gSub">Target -</div>
+      <div class="bar"><div id="gBar"></div></div>
+      <div class="row">
+        <button id="gCancel">Cancel</button>
+        <button id="gForget">Forget saved posture</button>
+      </div>
+    </div>
+    <div class="seg wide" role="group" aria-label="Mode">
+      <button id="mTrain" aria-pressed="false" disabled>Training: vibrates</button>
+      <button id="mTrack" aria-pressed="false" disabled>Tracking: silent</button>
+    </div>
+    <button id="buzz" disabled>Vibration test<small>Half-second buzz</small></button>
+    <button id="led" disabled>Find device<small>Blinks the green LED</small></button>
+  </div>
+</div>
+
+<style>
+.set{border-top:1.5px solid var(--rule)}
+.set h2{margin-top:18px}
+.grp{padding:14px 0;border-bottom:1.5px solid var(--rule)}
+.grp>.k{font-weight:600;margin-bottom:2px}
+.grp>.d{font-size:14px;color:var(--mute);margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 14px;border-radius:99px}
+.chips button[aria-pressed=true]{background:var(--face);color:#fff;border-color:var(--face)}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trio button{text-align:left;padding:10px 12px;border-radius:12px}
+.trio button small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.trio button[aria-pressed=true]{background:var(--face);color:#fff;border-color:var(--face)}
+.trio button[aria-pressed=true] small{color:#cfd8e3}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:12px;align-items:center;margin-top:8px}
+.sl label{font-size:14px;color:var(--mute)}
+.sl output{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--face);grid-column:1/-1;margin:0}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sw input{width:52px;height:30px;accent-color:var(--face)}
+.danger{border-color:var(--warn)}
+.conf{margin-top:10px;padding:12px;border-radius:12px;background:var(--card);border:1.5px solid var(--warn)}
+.conf[hidden]{display:none}
+.conf .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+#hist{margin-top:10px;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border:1.5px solid var(--rule);border-radius:12px;padding:10px;max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#hist[hidden]{display:none}
+.set fieldset{border:0;padding:0;margin:0;min-width:0}
+.set fieldset:disabled{opacity:.45}
+</style>
+<div class="band set" style="padding-top:0">
+  <h2>Device settings</h2>
+  <p class="foot" style="margin:0">Saved on the GO itself, so they keep working with no phone connected. They're the same settings the original app offered.</p>
+  <fieldset id="setF" disabled>
+    <div class="grp">
+      <div class="k">Trainer</div>
+      <div class="d">Presets of motion range and delay. Adjust either below to make your own.</div>
+      <div class="trio" role="group" aria-label="Trainer">
+        <button data-r="3" data-d="2" aria-pressed="false">Stationary<small>Long sitting or standing · range 3 · 2 s</small></button>
+        <button data-r="4" data-d="4" aria-pressed="false">Standard<small>Moderate activity · range 4 · 4 s</small></button>
+        <button data-r="6" data-d="8" aria-pressed="false">Active<small>Dynamic routine · range 6 · 8 s</small></button>
+      </div>
+      <div class="sl"><label for="rng">Motion range: how far you can lean before it counts as a slouch (1 strict, 6 lenient)</label><output id="rngO">-</output>
+        <input type="range" id="rng" min="1" max="6" step="1" value="4"></div>
+      <div class="sl"><label for="dly">Delay: seconds slouched before it vibrates</label><output id="dlyO">-</output>
+        <input type="range" id="dly" min="0" max="30" step="1" value="4"></div>
+    </div>
+    <div class="grp">
+      <div class="k">Vibration pattern</div>
+      <div class="d">Plays once on the device when you pick it.</div>
+      <div class="chips" id="pat" role="group" aria-label="Vibration pattern"></div>
+    </div>
+    <div class="grp">
+      <div class="k">Vibration strength</div>
+      <div class="chips" id="str" role="group" aria-label="Vibration strength"></div>
+    </div>
+    <div class="grp sw">
+      <div><div class="k" style="font-weight:600">Resting breaks</div><div class="d" style="font-size:14px;color:var(--mute)">After 20 min of training, a long buzz and an automatic switch to tracking.</div></div>
+      <input type="checkbox" id="rest" role="switch" aria-label="Resting breaks">
+    </div>
+    <div class="grp">
+      <div class="k">Stored history</div>
+      <div class="d">Downloads what the GO logged while no phone was connected. Read-only: this page never erases it. The format is only partly decoded, so you get raw packets plus a best-effort summary.</div>
+      <div class="chips"><button id="hRead">Download history</button><button id="hCopy" hidden>Copy raw data</button></div>
+      <div id="hist" hidden></div>
+    </div>
+    <div class="grp">
+      <div class="k">Power and calibration</div>
+      <div class="chips">
+        <button id="off" class="danger">Turn off the GO</button>
+        <button id="clr" class="danger">Clear calibration</button>
+      </div>
+      <div id="conf" class="conf" hidden role="alertdialog" aria-labelledby="confT">
+        <div id="confT"></div>
+        <div class="row"><button id="confY" class="primary">Yes</button><button id="confN">Cancel</button></div>
+      </div>
+    </div>
+  </fieldset>
+</div>
+
+<style>
+h2{font-size:20px;margin:0 0 10px}
+.stats{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px}
+.stats .n{font-size:26px;font-weight:800}
+.stats .k{font-size:13px;color:var(--mute)}
+#log{list-style:none;margin:0;padding:0;font-size:15px;max-height:260px;overflow:auto;border-top:1.5px solid var(--rule)}
+#log li{padding:7px 0;border-bottom:1px solid var(--rule);display:flex;gap:12px}
+#log time{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.foot{font-size:13px;color:var(--mute)}
+</style>
+<div class="band" style="padding-top:0">
+  <h2>This session</h2>
+  <div class="stats">
+    <div><div class="n" id="sUp">-</div><div class="k">time upright while worn</div></div>
+    <div><div class="n" id="sSl">0</div><div class="k">slouch alerts</div></div>
+    <div><div class="n" id="sDur">0 min</div><div class="k">connected</div></div>
+  </div>
+  <ul id="log"></ul>
+  <p class="foot">Once calibrated, the GO trains you on its own. This page is only needed to set it up and to watch. Calibration is lost when the device is switched off. Protocol from the community <a href="https://github.com/niltonheck/upright-go-1-reverse-engineering">upright-go-1-reverse-engineering</a> project. The page never asks the browser for the firmware-update service, so it can't reach it, and it only sends the specific values the original app used.</p>
+</div>
+
+<script>
+{
+const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
+// The TI firmware-update service (f000ffc0-...) is deliberately NOT listed: Web Bluetooth then cannot reach it at all.
+// aae0 is the stored-history service; the page only ever sends its "start dump" command to it.
+const SERVICES = ['aaa0','aab0','aac0','aad0','aae0'].map(U).concat(['device_information']);
+const C = {calT:'aab1',calS:'aab2',calR:'aab3',sens:'aac1',delay:'aac2',worn:'aac3',post:'aac4',btn:'aac6',mode:'aac7',rest:'aac8',min:'aac9',tilt:'aaca',
+           bat:'aad2',motor:'aad3',green:'aad6',chg:'aaa2',hal:'aaa4',vib:'aaa5',hCmd:'aae2',hData:'aae3'};
+const SVC = {aab:'aab0',aac:'aac0',aad:'aad0',aaa:'aaa0',aae:'aae0'};
+// Every write must pass one of these checks: only the exact values the original app sent.
+const one = (b, ok) => b.length === 1 && ok(b[0]);
+const ALLOW = {
+  aab1: b => one(b, v => v === 1 || v === 2),   // 1 calibrate, 2 clear calibration
+  aac7: b => one(b, v => v <= 1),               // training / tracking
+  aad3: b => one(b, v => v <= 1),               // motor
+  aad6: b => one(b, v => v <= 1),               // green LED
+  aac1: b => one(b, v => v <= 9),               // sensitivity
+  aac8: b => one(b, v => v <= 1),               // resting breaks (0 = on)
+  aac2: b => (b.length === 4 && b[3] === 30 && (b[0] | b[1] << 8) <= 300) || (b.length === 2 && b[1] === 0), // delay
+  aaa5: b => b.length === 3 && b[0] <= 4 && b[1] <= 2 && b[2] <= 1,      // pattern, strength, preview
+  aaa4: b => one(b, v => v === 7),              // power: ONLY "turn off" (other values start a firmware update)
+  aae2: b => one(b, v => v === 1),              // history: ONLY "start dump" (2 would erase it)
+};
+// UI order of patterns, with the device code and the repeat count the app paired with each
+const PAT = [['Short', 2, 15], ['Medium', 1, 10], ['Long', 0, 6], ['Knock Knock', 4, 10], ['Rampup', 3, 3]];
+const STR = [['Strong', 0], ['Medium', 1], ['Gentle', 2]];
+const $ = id => document.getElementById(id);
+let dev = null, chars = {}, st = {}, sess = null, busy = false;
+
+// ---------- saved posture (kept in this browser only) ----------
+const KEY = 'go1-saved-cal';
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
+function save(base, thr) {
+  saved = {base, thr, at: Date.now()};
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+}
+// guided recalibration: hold within TOL of the saved baseline for HOLD ms, then calibrate
+const TOL = 10, HOLD = 2500; // tenths of a degree, ms
+let guide = null; // {since: ms timestamp when tilt entered the window, or 0}
+
+// ---------- gauge ----------
+const CX = 40, CY = 320, R = 280;
+const pt = (deg, r) => [CX + r * Math.sin(deg * Math.PI / 180), CY - r * Math.cos(deg * Math.PI / 180)];
+$('ticks').innerHTML = Array.from({length: 19}, (_, i) => {
+  const d = i * 5, [x1, y1] = pt(d, i % 2 ? R - 12 : R - 22), [x2, y2] = pt(d, R);
+  const lab = i % 2 ? '' : (() => { const [lx, ly] = pt(d, R - 42); return `<text x="${lx}" y="${ly + 5}" fill="#cfd8e3" font-size="14" text-anchor="middle">${d}°</text>`; })();
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.55)" stroke-width="${i % 2 ? 1.5 : 2.5}"/>${lab}`;
+}).join('');
+function drawCal() {
+  const tg = $('target');
+  if (guide && saved) {
+    const [a, b] = pt(saved.base / 10, R - 70), [c, d] = pt(saved.base / 10, R + 4);
+    Object.entries({x1: a, y1: b, x2: c, y2: d}).forEach(([k, v]) => tg.setAttribute(k, v));
+  } else ['x1', 'y1', 'x2', 'y2'].forEach(k => tg.setAttribute(k, 0));
+  if (st.cal !== 2 || st.base == null) { $('zone').setAttribute('d', ''); $('base').setAttribute('x1', CX); $('base').setAttribute('x2', CX); $('base').setAttribute('y1', CY); $('base').setAttribute('y2', CY); return; }
+  const b = st.base / 10, t = Math.min(90, st.thr / 10);
+  const [ax, ay] = pt(t, R), [bx, by] = pt(90, R);
+  $('zone').setAttribute('d', `M${CX},${CY} L${ax},${ay} A${R},${R} 0 0 1 ${bx},${by} Z`);
+  const [x, y] = pt(b, R);
+  Object.entries({x1: CX, y1: CY, x2: x, y2: y}).forEach(([k, v]) => $('base').setAttribute(k, v));
+}
+
+// ---------- UI ----------
+const POST = ['Upright', 'Slouching…', 'Slouching: buzzing'];
+function render() {
+  if (st.tilt != null) {
+    const d = Math.min(90, st.tilt / 10);
+    $('tilt').textContent = d.toFixed(1) + '°';
+    $('needle').style.transform = `rotate(${d}deg)`;
+  }
+  const p = $('pst');
+  p.textContent = st.worn === 0 ? 'not worn' : (POST[st.post] ?? 'waiting');
+  p.className = 'state ' + (st.worn === 0 ? '' : st.post > 0 ? 'slouch' : st.post === 0 ? 'ok' : '');
+  $('cal').textContent = st.cal === 2 ? `${(st.base / 10).toFixed(1)}° base` : st.cal === 0 ? 'Not yet' : '-';
+  $('mode').textContent = st.mode === 0 ? 'Training' : st.mode === 1 ? 'Tracking' : '-';
+  $('mTrain').setAttribute('aria-pressed', st.mode === 0); $('mTrack').setAttribute('aria-pressed', st.mode === 1);
+  $('worn').textContent = st.worn === 1 ? 'Yes' : st.worn === 0 ? 'No' : '-';
+  $('bat').textContent = st.mv ? `${Math.max(0, Math.min(100, Math.round((st.mv - 3500) / 6.5)))}%${st.chg ? ' ⚡' : ''}` : '-';
+  $('bat').title = st.mv ? st.mv + ' mV' : '';
+  drawCal();
+}
+function log(msg) {
+  const li = document.createElement('li'), t = document.createElement('time'), s = document.createElement('span');
+  t.textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  s.textContent = msg; li.append(t, s); $('log').prepend(li);
+}
+function err(m) { $('err').textContent = m; $('err').hidden = !m; }
+const ctl = ['calib', 'recal', 'mTrain', 'mTrack', 'buzz', 'led'];
+function enable(on) {
+  ctl.forEach(i => $(i).disabled = !on); $('connect').textContent = on ? 'Disconnect' : 'Connect';
+  $('setF').disabled = !on; if (!on) $('conf').hidden = true;
+  if (!on && guide) stopGuide('Guided calibration stopped: disconnected');
+}
+
+// ---------- session stats ----------
+function tickSess() {
+  if (!sess) return;
+  const now = Date.now(), dt = now - sess.last; sess.last = now;
+  if (st.worn === 1) { sess.worn += dt; if (st.post === 0) sess.up += dt; }
+  $('sUp').textContent = sess.worn > 5000 ? Math.round(sess.up / sess.worn * 100) + '%' : '-';
+  $('sDur').textContent = Math.floor((now - sess.start) / 60000) + ' min';
+}
+setInterval(tickSess, 1000);
+
+// ---------- BLE ----------
+const u16le = dv => dv.getUint16(0, true);
+async function ch(short) { return chars[short] ??= await (await dev.gatt.getPrimaryService(U(SVC[short.slice(0, 3)]))).getCharacteristic(U(short)); }
+async function rd(short) { return (await ch(short)).readValue(); }
+async function wr(short, v) {
+  const b = new Uint8Array(Array.isArray(v) ? v : [v]);
+  if (!ALLOW[short]?.(b)) throw new Error(`Blocked unsafe write to ${short}`);
+  await (await ch(short)).writeValueWithResponse(b);
+}
+async function readCal() {
+  st.cal = (await rd(C.calS)).getUint8(0);
+  const r = await rd(C.calR); st.base = r.getUint16(0, false); st.thr = r.getUint16(2, false);
+  // the record is only trustworthy while the device reports itself calibrated
+  // first time we ever see a calibrated device, remember it; after that only explicit calibrations update it
+  if (st.cal === 2 && !saved) { save(st.base, st.thr); showRecal(); }
+}
+function showRecal() {
+  const b = $('recal');
+  b.hidden = !saved;
+  if (saved) $('recalSub').textContent = `Saved baseline ${(saved.base / 10).toFixed(1)}° from ${new Date(saved.at).toLocaleDateString()}. Guides you back to it, then calibrates`;
+}
+async function doCal() {
+  await wr(C.calT, 1); await new Promise(r => setTimeout(r, 1500)); await readCal();
+  log(st.cal === 2 ? `Calibrated at ${(st.base / 10).toFixed(1)}°` : 'Calibration did not take, try again');
+  render();
+}
+function stopGuide(msg) {
+  guide = null; $('guide').hidden = true; $('recal').disabled = !dev?.gatt.connected;
+  if (msg) log(msg);
+  render();
+}
+function guideStep() {
+  if (!guide || !saved || st.tilt == null || busy) return;
+  const diff = st.tilt - saved.base, now = Date.now();
+  if (st.worn === 0) { $('gMsg').textContent = 'Put the GO on first'; guide.since = 0; }
+  else if (Math.abs(diff) <= TOL) {
+    guide.since ||= now;
+    const left = Math.max(0, HOLD - (now - guide.since));
+    $('gMsg').textContent = left ? 'Hold it there…' : 'Calibrating…';
+    if (!left) {
+      guide = null;
+      act(async () => {
+        await doCal(); // the saved target is left unchanged, so repeated guided calibrations can't drift
+        const off = st.cal === 2 ? Math.abs(st.base - saved.base) / 10 : null;
+        stopGuide(off == null ? 'Guided calibration failed, try again' : `Matched saved posture (within ${off.toFixed(1)}°)`);
+      });
+    }
+  } else {
+    guide.since = 0;
+    $('gMsg').textContent = diff > 0 ? `Sit up ${(diff / 10).toFixed(1)}°` : `Lean forward ${(-diff / 10).toFixed(1)}°`;
+  }
+  $('gSub').textContent = `Target ${(saved.base / 10).toFixed(1)}° · now ${(st.tilt / 10).toFixed(1)}° · hold within ±${TOL / 10}° for ${HOLD / 1000} s`;
+  $('gBar').style.width = (guide?.since ? Math.min(100, (now - guide.since) / HOLD * 100) : 0) + '%';
+}
+function onNote(short, dv) {
+  switch (short) {
+    case C.tilt: st.tilt = u16le(dv); guideStep(); break;
+    case C.post: { const v = dv.getUint8(0); if (v === 2 && st.post !== 2) { log('Slouch alert'); if (sess) sess.sl++; $('sSl').textContent = sess?.sl ?? 0; } st.post = v; break; }
+    case C.worn: st.worn = dv.getUint8(0); log(st.worn ? 'Put on' : 'Taken off'); break;
+    case C.mode: st.mode = dv.getUint8(0); break;
+    case C.bat: st.mv = u16le(dv); break;
+    case C.chg: st.chg = dv.getUint8(0); log(st.chg ? 'Charger connected' : 'Charger removed'); break;
+    case C.btn: log('Button pressed'); readCal().then(render).catch(() => {}); break;
+    case C.min: { const b = dv.getUint8(0); if (b & 0x3f) log(`Last minute: ${b & 0x3f} slouch${(b & 0x3f) > 1 ? 'es' : ''}`); break; }
+  }
+  render();
+}
+async function setup() {
+  $('conn').innerHTML = 'Connecting…';
+  await dev.gatt.connect(); chars = {};
+  try {
+    const dis = await dev.gatt.getPrimaryService('device_information');
+    const fw = new TextDecoder().decode(await (await dis.getCharacteristic('firmware_revision_string')).readValue());
+    st.fw = fw;
+    $('conn').innerHTML = `Connected to <b></b> · firmware ${fw.replace(/[<>&]/g, '')}`;
+  } catch { $('conn').innerHTML = 'Connected to <b></b>'; }
+  $('conn').querySelector('b').textContent = dev.name || 'UprightGO';
+  await readCal();
+  await readSettings();
+  for (const [k, f] of [[C.tilt, u16le], [C.bat, u16le]]) try { const v = f(await rd(k)); k === C.tilt ? st.tilt = v : st.mv = v; } catch {}
+  for (const [k, n] of [[C.post, 'post'], [C.worn, 'worn'], [C.mode, 'mode'], [C.chg, 'chg']]) try { st[n] = (await rd(k)).getUint8(0); } catch {}
+  for (const k of [C.tilt, C.post, C.worn, C.btn, C.mode, C.min, C.bat, C.chg]) {
+    try { const c = await ch(k); c.addEventListener('characteristicvaluechanged', e => onNote(k, e.target.value)); await c.startNotifications(); }
+    catch (e) { console.warn('notify', k, e); }
+  }
+  sess = {start: Date.now(), last: Date.now(), up: 0, worn: 0, sl: 0}; $('sSl').textContent = '0';
+  enable(true); render(); log(st.cal === 2 ? 'Connected, already calibrated' : 'Connected: calibrate to arm vibration');
+}
+
+$('connect').onclick = async () => {
+  err('');
+  if (dev?.gatt.connected) { dev.gatt.disconnect(); return; }
+  try {
+    if (!dev) {
+      dev = await navigator.bluetooth.requestDevice({filters: [{namePrefix: 'Upright'}], optionalServices: SERVICES});
+      dev.addEventListener('gattserverdisconnected', () => { enable(false); $('conn').textContent = 'Disconnected'; log('Disconnected'); sess = null; });
+    }
+    await setup();
+  } catch (e) {
+    $('conn').textContent = 'Not connected';
+    if (e.name !== 'NotFoundError') err('Could not connect: ' + e.message + '. Check the GO is on, off the charger, and not paired in Android Bluetooth settings.');
+  }
+};
+async function act(fn) { if (busy) return; busy = true; err(''); try { await fn(); } catch (e) { err(e.message); } finally { busy = false; } }
+$('calib').onclick = () => act(async () => {
+  for (let i = 3; i > 0; i--) { $('calib').firstChild.textContent = `Hold still… ${i}`; await new Promise(r => setTimeout(r, 1000)); }
+  $('calib').firstChild.textContent = 'Calibrating…';
+  try {
+    await doCal();
+    if (st.cal === 2) { save(st.base, st.thr); showRecal(); log('Saved as your posture for next time'); }
+  } finally { $('calib').firstChild.textContent = 'Calibrate to my posture'; }
+});
+$('recal').onclick = () => {
+  if (!saved || guide) return;
+  guide = {since: 0}; $('guide').hidden = false; $('recal').disabled = true;
+  log(`Guiding to saved baseline ${(saved.base / 10).toFixed(1)}°`);
+  render(); guideStep();
+};
+$('gCancel').onclick = () => stopGuide('Guided calibration cancelled');
+$('gForget').onclick = () => {
+  try { localStorage.removeItem(KEY); } catch {}
+  saved = null; showRecal(); stopGuide('Saved posture forgotten');
+};
+const setMode = v => act(async () => { await wr(C.mode, v); await new Promise(r => setTimeout(r, 300)); st.mode = (await rd(C.mode)).getUint8(0); log('Mode: ' + (st.mode ? 'tracking (silent)' : 'training (vibrates)')); render(); });
+$('mTrain').onclick = () => setMode(0);
+$('mTrack').onclick = () => setMode(1);
+$('buzz').onclick = () => act(async () => { try { await wr(C.motor, 1); await new Promise(r => setTimeout(r, 500)); } finally { await wr(C.motor, 0); } });
+$('led').onclick = () => act(async () => { await wr(C.green, 1); await new Promise(r => setTimeout(r, 3000)); await wr(C.green, 0); });
+
+// ---------- device settings ----------
+const sensOff = () => (st.fw || '').includes('04') ? 10 : 7;  // sensitivity = offset - range
+const oldDelayFmt = () => (st.fw || '').includes('0.4.2');
+const set = {};  // range, delay, reps, pat (device code), str, rest
+$('pat').innerHTML = PAT.map(([n, c]) => `<button data-c="${c}" aria-pressed="false">${n}</button>`).join('');
+$('str').innerHTML = STR.map(([n, c]) => `<button data-c="${c}" aria-pressed="false">${n}</button>`).join('');
+function renderSet() {
+  if (set.range != null) { $('rng').value = set.range; $('rngO').textContent = set.range; }
+  if (set.delay != null) { $('dly').value = set.delay; $('dlyO').textContent = set.delay + ' s'; }
+  document.querySelectorAll('.trio button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === set.range && +b.dataset.d === set.delay));
+  document.querySelectorAll('#pat button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.c === set.pat));
+  document.querySelectorAll('#str button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.c === set.str));
+  if (set.rest != null) $('rest').checked = set.rest;
+}
+async function readSettings() {
+  try { const s = (await rd(C.sens)).getUint8(0); set.range = Math.max(1, Math.min(6, sensOff() - s)); } catch {}
+  try { const d = await rd(C.delay); set.delay = Math.round(d.getUint16(0, true) / 10); if (d.byteLength >= 3) set.reps = d.getUint8(2); } catch {}
+  try { const v = await rd(C.vib); set.pat = v.getUint8(0); set.str = v.getUint8(1); } catch {}
+  try { set.rest = (await rd(C.rest)).getUint8(0) === 0; } catch {}
+  renderSet();
+}
+const repsFor = code => (PAT.find(p => p[1] === code) || [0, 0, 10])[2];
+async function writeDelay(d, reps) {
+  const t = d * 10;
+  await wr(C.delay, oldDelayFmt() ? [t & 255, 0] : [t & 255, t >> 8, reps, 30]);
+}
+async function applyRange(r, quiet) {
+  await wr(C.sens, sensOff() - r); set.range = r;
+  if (st.cal === 2) { await readCal(); render(); }
+  if (!quiet) log(`Motion range set to ${r}`);
+}
+async function applyDelay(d, quiet) {
+  await writeDelay(d, set.reps ?? repsFor(set.pat)); set.delay = d;
+  if (!quiet) log(`Delay set to ${d} s`);
+}
+async function applyVib(pat, str) {
+  await wr(C.vib, [pat, str, 0]);                     // save
+  set.pat = pat; set.str = str; set.reps = repsFor(pat);
+  await writeDelay(set.delay ?? 4, set.reps);          // the app re-sent the delay with this pattern's repeat count
+  await wr(C.vib, [pat, str, 1]);                     // play it once
+  log(`Vibration: ${PAT.find(p => p[1] === pat)[0]}, ${STR.find(s => s[1] === str)[0]}`);
+}
+document.querySelectorAll('.trio button').forEach(b => b.onclick = () => act(async () => {
+  await applyRange(+b.dataset.r, true); await applyDelay(+b.dataset.d, true);
+  log(`Trainer: ${b.firstChild.textContent} (range ${b.dataset.r}, ${b.dataset.d} s)`); renderSet();
+}));
+$('rng').oninput = () => $('rngO').textContent = $('rng').value;
+$('dly').oninput = () => $('dlyO').textContent = $('dly').value + ' s';
+$('rng').onchange = () => act(async () => { await applyRange(+$('rng').value); renderSet(); }).then(renderSet);
+$('dly').onchange = () => act(async () => { await applyDelay(+$('dly').value); renderSet(); }).then(renderSet);
+$('pat').onclick = e => { const b = e.target.closest('button'); if (b) act(() => applyVib(+b.dataset.c, set.str ?? 0)).then(renderSet); };
+$('str').onclick = e => { const b = e.target.closest('button'); if (b) act(() => applyVib(set.pat ?? 4, +b.dataset.c)).then(renderSet); };
+$('rest').onchange = () => act(async () => {
+  const on = $('rest').checked;
+  await wr(C.rest, on ? 0 : 1); set.rest = on; log(`Resting breaks ${on ? 'on' : 'off'}`);
+}).then(renderSet);
+
+// ---------- confirmations ----------
+let confFn = null;
+function ask(text, fn) { $('confT').textContent = text; confFn = fn; $('conf').hidden = false; $('confY').focus(); }
+$('confN').onclick = () => { $('conf').hidden = true; confFn = null; };
+$('confY').onclick = () => { $('conf').hidden = true; const f = confFn; confFn = null; if (f) act(f); };
+$('off').onclick = () => ask('Turn the GO off? Its calibration will be lost, and you switch it back on with its button.', async () => {
+  log('Turning the GO off');
+  try { await wr(C.hal, 7); } catch (e) { if (dev?.gatt.connected) throw e; }  // it may drop the link before replying
+});
+$('clr').onclick = () => ask('Clear the calibration? The GO stops vibrating until you calibrate again.', async () => {
+  await wr(C.calT, 2); await new Promise(r => setTimeout(r, 800)); await readCal(); render(); log('Calibration cleared');
+});
+
+// ---------- stored history (read-only) ----------
+let histRaw = [];
+const hex = a => Array.from(a, x => x.toString(16).padStart(2, '0')).join(' ');
+function decodeHistory(pkts) {
+  // Best effort, from the original app's parser: 0x7F (unsynced) or 0x0F (synced) starts a record,
+  // then a 4-byte device timestamp, a 2-byte calibrated angle, then per-interval bytes; 0xFF ends a packet's data.
+  const bytes = [];
+  for (const p of pkts) { const end = p.indexOf(0xff); bytes.push(...(end < 0 ? p : p.slice(0, end))); }
+  const recs = []; let i = 0;
+  while (i < bytes.length) {
+    if (bytes[i] !== 0x7f && bytes[i] !== 0x0f) { i++; continue; }
+    const r = {kind: bytes[i] === 0x7f ? 'unsynced' : 'synced', ts: bytes.slice(i + 1, i + 5), ang: bytes.slice(i + 5, i + 7), iv: []};
+    i += 7;
+    while (i < bytes.length && bytes[i] !== 0x7f && bytes[i] !== 0x0f) r.iv.push(bytes[i++]);
+    recs.push(r);
+  }
+  return recs;
+}
+function showHistory() {
+  const recs = decodeHistory(histRaw);
+  const lines = [`${histRaw.length} packet${histRaw.length === 1 ? '' : 's'} received, ${recs.length} record${recs.length === 1 ? '' : 's'} (best-effort decode)`];
+  recs.forEach((r, k) => {
+    const slouches = r.iv.reduce((s, b) => s + (b & 0x0f), 0);
+    lines.push(`#${k + 1} ${r.kind} · time [${hex(r.ts)}] · angle [${hex(r.ang)}] · ${r.iv.length} intervals · ~${slouches} slouch vibrations`);
+  });
+  lines.push('', 'Raw packets:', ...histRaw.map(p => hex(p)));
+  $('hist').textContent = lines.join('\n'); $('hist').hidden = false;
+  $('hCopy').hidden = !histRaw.length;
+}
+$('hRead').onclick = () => act(async () => {
+  histRaw = []; $('hist').textContent = 'Waiting for the GO…'; $('hist').hidden = false; $('hCopy').hidden = true;
+  const c = await ch(C.hData);
+  let last = Date.now();
+  const onPkt = e => { histRaw.push(new Uint8Array(e.target.value.buffer.slice(0))); last = Date.now(); $('hist').textContent = `Receiving… ${histRaw.length} packets`; };
+  c.addEventListener('characteristicvaluechanged', onPkt);
+  try {
+    await c.startNotifications();
+    await wr(C.hCmd, 1);
+    const t0 = Date.now();
+    while (Date.now() - last < 3000 && Date.now() - t0 < 45000) await new Promise(r => setTimeout(r, 250));
+  } finally {
+    c.removeEventListener('characteristicvaluechanged', onPkt);
+    try { await c.stopNotifications(); } catch {}
+  }
+  log(`History: ${histRaw.length} packets downloaded (not erased)`);
+  showHistory();
+});
+$('hCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(histRaw.map(p => hex(p)).join('\n')); log('Raw history copied'); }
+  catch { err('Copy failed: select the text in the box and copy it by hand.'); }
+};
+
+if (!navigator.bluetooth) { $('nobt').hidden = false; $('connect').disabled = true; }
+showRecal(); render();
+}
+</script>
+</body>
+</html>
